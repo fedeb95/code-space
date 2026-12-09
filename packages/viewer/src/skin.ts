@@ -23,7 +23,8 @@ export interface HullVisual {
 export interface Skin {
   name: string;
   nodeRadius(n: CodeNode): number;
-  createNode(n: CodeNode, color: string, expandable: boolean, textColor: string): NodeVisual;
+  /** `ghost`: nodo esterno al componente in cui si è entrati, disegnato in tono minore. */
+  createNode(n: CodeNode, color: string, expandable: boolean, textColor: string, ghost?: boolean): NodeVisual;
   createHull(n: CodeNode, color: string, textColor: string): HullVisual;
   edgeColor(kind: EdgeKind): string;
 }
@@ -67,16 +68,17 @@ export const abstractSkin: Skin = {
     return Math.min(max, base + Math.cbrt(Math.max(1, n.weight)) * k);
   },
 
-  createNode(n, color, expandable, textColor) {
-    const r = this.nodeRadius(n);
+  createNode(n, color, expandable, textColor, ghost = false) {
+    // un nodo esterno è solo un riferimento: piccolo, anche se è un intero repository
+    const r = ghost ? Math.min(this.nodeRadius(n), 5) : this.nodeRadius(n);
     const group = new THREE.Group();
-    const material = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.95, flatShading: true });
+    const material = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: ghost ? 0.4 : 0.95, flatShading: true, wireframe: ghost });
     const geo = geometryFor(n.kind, r);
     group.add(new THREE.Mesh(geo, material));
     const materials: THREE.Material[] = [material];
 
     // I contenitori che si possono aprire hanno gli spigoli in evidenza.
-    if (expandable) {
+    if (expandable && !ghost) {
       const lineMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 });
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat);
       edges.scale.setScalar(1.04);
@@ -84,7 +86,7 @@ export const abstractSkin: Skin = {
       materials.push(lineMat);
     }
 
-    const label = new SpriteText(n.name, n.kind === 'method' ? 1.6 : n.kind === 'package' || n.kind === 'repo' ? 3.2 : 2.4, textColor);
+    const label = new SpriteText(ghost ? `↗ ${n.name}` : n.name, n.kind === 'method' ? 1.6 : n.kind === 'package' || n.kind === 'repo' ? 3.2 : 2.4, textColor);
     label.fontFace = 'system-ui, sans-serif';
     label.position.set(0, r + (n.kind === 'method' ? 1.6 : 3), 0);
     label.material.depthWrite = false;

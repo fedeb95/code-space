@@ -25,16 +25,25 @@ Links are **aggregated at the level you are looking at**: when a package is clos
 | Action | Effect |
 |---|---|
 | Click | select: everything else fades, the right panel lists outgoing and incoming links |
-| Double-click | open or close a container; on a method, open the code |
-| Right-click | go up one level (close the container) |
+| Double-click | **enter** a repository, package or class: it becomes the whole scene; on a method, open the code |
+| `E` or **Entra** | enter the selection |
+| `Space` or **Apri qui** | open or close the selection in place, without entering it |
+| Right-click, `Backspace` or **Livello su** | go up one level |
+| `Alt+←` / `Alt+→` or the arrows at the top left | back and forward through what you visited |
 | `/` | search by name, qualified name or method; Enter flies to the result |
 | `I` or **Solo vicini** | hide everything except the selection and its neighbors |
 | `Enter` | open the selection's code |
-| `Space` | open or close the selection |
-| `Backspace` | up one level |
 | `F` | fly to the selection |
 | `Esc` | clear selection and isolation |
-| Breadcrumb at the top | every level is clickable to go back to it |
+| Drag a node | it stays where you drop it |
+| **Layout iniziale** | forget saved positions and recompute the layout |
+| Breadcrumb at the top | every level is clickable to go back to it; ⌂ shows all repositories |
+
+**Packages form a tree**, like the "compact middle packages" view of IDEs: `com.acme.core` contains `model` and `service`, and intermediate levels with a single child are merged into one node.
+
+**Entering a component** shows only what it contains. Whatever lies outside and is linked to it appears as small wireframe nodes marked ↗ (a sibling package, another repository): double-click one to go there.
+
+**The layout is stable**: once settled, every node keeps its position, also across sessions, so the same class is always in the same place. Opening something only moves the new nodes.
 
 When you move the cursor in the editor, the view opens the containers it needs and flies to the method or class you are in (turn it off with `codeSpace.followEditor`).
 

@@ -86,4 +86,8 @@ export interface ViewerState {
   selected: string | null;
   kinds: EdgeKind[];
   isolate: boolean;
+  /** Componente in cui si è "entrati": la scena mostra solo il suo contenuto. */
+  scope?: string | null;
+  /** Posizioni salvate dei nodi, per un layout stabile tra una sessione e l'altra. */
+  positions?: Record<string, [number, number, number]>;
 }

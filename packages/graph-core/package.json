@@ -1,6 +1,6 @@
 {
   "name": "@code-space/graph-core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Scanner Java e costruzione del grafo multi-repository, senza dipendenze da un IDE.",
   "license": "MIT",
