@@ -56,3 +56,7 @@ Un adattatore deve fare quattro cose, tutte descritte in `packages/protocol/sche
 - VS Code: provato con i test, in un VS Code simulato e con la vista in un browser; non ancora su un progetto reale.
 - IntelliJ: codice scritto ma **mai compilato**. Va compilato e provato con `./gradlew runIde`.
 - Lo stesso viewer è provato in un browser sia con l'host VS Code sia con il bridge generico usato da IntelliJ.
+
+## Licenza
+
+[MIT](LICENSE) © 2026 fedeb95

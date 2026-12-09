@@ -2,6 +2,7 @@
   "name": "code-space-monorepo",
   "private": true,
   "description": "Code Space 3D: core comune (protocollo, grafo, vista 3D) e adattatori per gli IDE.",
+  "license": "MIT",
   "workspaces": [
     "packages/protocol",
     "packages/graph-core",
