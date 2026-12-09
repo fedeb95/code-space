@@ -30,7 +30,7 @@ Every push to `main` and every pull request builds both plugins with GitHub Acti
 - `code-space-vscode`: the `.vsix` file, installed with **Install from VSIX…**
 - `code-space-intellij`: the `.zip` file, installed with **Settings → Plugins → ⚙ → Install Plugin from Disk…**
 
-For a public, permanent release, push a tag such as `git tag v0.2.0 && git push origin v0.2.0`: the pipeline publishes a GitHub Release with both files attached, downloadable by anyone.
+For a public, permanent release, either push a tag (`git tag v0.2.0 && git push origin v0.2.0`) or create a release on github.com (**Releases → Draft a new release**, with a new tag such as `v0.2.0`). The pipeline builds both plugins and attaches them to the release, where anyone can download them.
 
 ## Commands
 
