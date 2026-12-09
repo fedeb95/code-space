@@ -1,71 +1,72 @@
 # Code Space 3D
 
-Estensione per VS Code che mostra il codice Java come uno spazio 3D navigabile: ogni componente è una forma astratta, i legami tra componenti sono archi colorati, e più repository convivono nella stessa vista.
+A VS Code extension that shows Java code as a navigable 3D space: every component is an abstract shape, the links between components are colored edges, and several repositories share the same view.
 
-![Vista di una classe aperta con i suoi metodi e i legami verso un altro repository](media/screenshot.png)
+![A class opened with its methods and its links to another repository](media/screenshot.png)
 
-## Cosa vedi
+## What you see
 
-| Elemento | Significato |
+| Element | Meaning |
 |---|---|
-| Involucro a rete con nome | repository o package aperto |
-| Dodecaedro | package chiuso |
-| Cubo / ottaedro / tetraedro / cilindro / toro | classe / interfaccia / enum / record / annotazione |
-| Sfera piccola | metodo (visibile quando apri la sua classe) |
-| Spigoli bianchi | il nodo si può aprire |
-| Colore del nodo | repository di appartenenza |
-| Arco grigio / arancio / viola / verde acqua | usa / estende / implementa / chiama |
-| Spessore dell'arco | quanti riferimenti contiene |
-| Particelle che scorrono | legame tra repository diversi (o legame della selezione) |
+| Labeled wireframe shell | open repository or package |
+| Dodecahedron | closed package |
+| Cube / octahedron / tetrahedron / cylinder / torus | class / interface / enum / record / annotation |
+| Small sphere | method (visible when its class is open) |
+| White edges | the node can be opened |
+| Node color | the repository it belongs to |
+| Gray / orange / purple / teal edge | uses / extends / implements / calls |
+| Edge thickness | how many references it carries |
+| Moving particles | link between different repositories (or a link of the selection) |
 
-I legami sono **aggregati al livello che stai guardando**: se un package è chiuso, tutti i riferimenti delle sue classi diventano un unico arco più spesso. Apri il package e l'arco si divide nelle classi che lo compongono.
+Links are **aggregated at the level you are looking at**: when a package is closed, all references from its classes become a single, thicker edge. Open the package and the edge splits into the classes it is made of.
 
-## Navigazione
+## Navigation
 
-| Azione | Effetto |
+| Action | Effect |
 |---|---|
-| Clic | seleziona: il resto sfuma, il pannello a destra elenca i legami in uscita e in entrata |
-| Doppio clic | apre o chiude un contenitore; su un metodo apre il codice |
-| Clic destro | sale di un livello (chiude il contenitore) |
-| `/` | cerca per nome, nome qualificato o metodo; Invio vola al risultato |
-| `I` o **Solo vicini** | nasconde tutto tranne la selezione e i suoi vicini |
-| `Invio` | apre il codice della selezione |
-| `Spazio` | apre o chiude la selezione |
-| `Backspace` | livello su |
-| `F` | vola sulla selezione |
-| `Esc` | toglie selezione e isolamento |
-| Percorso in alto | ogni livello è cliccabile per tornarci |
+| Click | select: everything else fades, the right panel lists outgoing and incoming links |
+| Double-click | open or close a container; on a method, open the code |
+| Right-click | go up one level (close the container) |
+| `/` | search by name, qualified name or method; Enter flies to the result |
+| `I` or **Solo vicini** | hide everything except the selection and its neighbors |
+| `Enter` | open the selection's code |
+| `Space` | open or close the selection |
+| `Backspace` | up one level |
+| `F` | fly to the selection |
+| `Esc` | clear selection and isolation |
+| Breadcrumb at the top | every level is clickable to go back to it |
 
-Quando sposti il cursore nell'editor, la vista apre i contenitori necessari e vola sul metodo o sulla classe in cui ti trovi (si disattiva con `codeSpace.followEditor`).
+When you move the cursor in the editor, the view opens the containers it needs and flies to the method or class you are in (turn it off with `codeSpace.followEditor`).
 
-## Più repository
+## Multiple repositories
 
-Sono repository:
+These count as repositories:
 
-- ogni cartella di un workspace multi-root;
-- le sottocartelle (fino a 2 livelli) che contengono una cartella `.git`, se `codeSpace.detectNestedRepositories` è attivo;
-- i percorsi elencati in `codeSpace.extraRepositories`, anche fuori dal workspace.
+- each folder of a multi-root workspace;
+- subfolders (up to 2 levels deep) containing a `.git` folder, if `codeSpace.detectNestedRepositories` is on;
+- the paths listed in `codeSpace.extraRepositories`, even outside the workspace.
 
-I tipi sono identificati dal **nome qualificato** (es. `com.acme.core.model.Order`), non dal file. Per questo un `import` da un altro repository diventa un legame anche quando quel repository arriva al progetto come jar compilato. Se lo stesso nome qualificato esiste in più repository, vince quello del repository che lo usa e viene segnalato nella console.
+Types are identified by their **qualified name** (e.g. `com.acme.core.model.Order`), not by their file. That is why an `import` from another repository becomes a link even when that repository reaches the project as a compiled jar. If the same qualified name exists in several repositories, the one in the repository using it wins, and a warning is logged to the console.
 
-## Requisiti
+## Requirements
 
-VS Code 1.90 o successivo. Per le chiamate tra metodi serve **Language Support for Java by Red Hat**; senza, il resto funziona.
+VS Code 1.90 or later. Calls between methods need **Language Support for Java by Red Hat**; everything else works without it.
 
-## Sviluppo
+## Development
 
-Questa estensione fa parte del monorepo Code Space: struttura, protocollo e build sono descritti nel README della radice. In breve, dalla radice:
+This extension is part of the Code Space monorepo: layout, protocol and build are described in the root README. In short, from the root:
 
 ```bash
 npm install
-npm run build             # viewer + estensione
-npm run package:vscode    # crea dist/code-space-vscode-<versione>.vsix
+npm run build             # viewer + extension
+npm run package:vscode    # creates dist/code-space-vscode-<version>.vsix
 ```
 
-Per provarla, apri `adapters/vscode` in VS Code e premi F5.
+To try it, open `adapters/vscode` in VS Code and press F5.
 
-## Limiti noti
+## Known limitations
 
-- Lo scanner riconosce i riferimenti per nome semplice tramite import, package e import con `*`. Non vede i riferimenti scritti con il nome qualificato completo nel corpo del codice, né i tipi usati solo tramite `var`.
-- Le chiamate sono caricate per al massimo 60 metodi per classe.
-- Solo Java, per ora. Gli altri linguaggi richiedono uno scanner dedicato o un adattatore basato sui simboli del language server.
+- The scanner resolves references by simple name through imports, the package and wildcard imports. It does not see references written with a fully qualified name in the code body, nor types used only through `var`.
+- Calls are loaded for at most 60 methods per class.
+- Java only, for now. Other languages need a dedicated scanner or an adapter based on the language server's symbols.
+- The extension's UI (commands, panels, settings) is in Italian.

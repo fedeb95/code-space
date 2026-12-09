@@ -1,8 +1,8 @@
-name: Build dei plugin
+name: Build plugins
 
-# A ogni push e pull request: test, poi i due plugin come artifact scaricabili
-# dalla pagina della run (Actions → run → Artifacts).
-# Su un tag v* (es. v0.2.0) crea anche una Release con i file allegati.
+# On every push and pull request: tests, then both plugins as artifacts
+# downloadable from the run page (Actions → run → Artifacts).
+# On a v* tag (e.g. v0.2.0) it also creates a Release with the files attached.
 
 on:
   push:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   vscode:
-    name: Core e estensione VS Code
+    name: Core and VS Code extension
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -41,7 +41,7 @@ jobs:
           path: dist/*.vsix
           if-no-files-found: error
 
-      # il viewer compilato serve al plugin IntelliJ
+      # the built viewer is bundled into the IntelliJ plugin
       - uses: actions/upload-artifact@v6
         with:
           name: viewer
@@ -50,7 +50,7 @@ jobs:
           retention-days: 1
 
   intellij:
-    name: Plugin IntelliJ
+    name: IntelliJ plugin
     needs: vscode
     runs-on: ubuntu-latest
     defaults:
@@ -93,7 +93,7 @@ jobs:
           merge-multiple: true
           path: release
 
-      - name: Crea la release con i plugin allegati
+      - name: Create the release with the plugins attached
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

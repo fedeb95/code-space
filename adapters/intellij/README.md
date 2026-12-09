@@ -1,45 +1,45 @@
-# Code Space 3D per IntelliJ
+# Code Space 3D for IntelliJ
 
-Plugin per IntelliJ IDEA (2025.3 o successivo) che mostra la vista 3D di Code Space in un pannello laterale. La vista è lo stesso `packages/viewer` dell'estensione VS Code, caricato nel browser integrato (JCEF); il grafo viene dalla PSI di IntelliJ.
+An IntelliJ IDEA plugin (2025.3 or later) that shows the Code Space 3D view in a side panel. The view is the same `packages/viewer` used by the VS Code extension, loaded in the embedded browser (JCEF); the graph comes from IntelliJ's PSI.
 
-## Compilare e provare
+## Build and try
 
-Servono JDK 21 e, nella radice del monorepo, un `npm run build` già eseguito: copia il viewer in `src/main/resources/viewer`.
+You need JDK 21 and, at the monorepo root, a completed `npm run build`: it copies the viewer into `src/main/resources/viewer`.
 
 ```bash
-./gradlew runIde        # avvia un IntelliJ di prova con il plugin
-./gradlew buildPlugin   # crea build/distributions/code-space-intellij-0.2.0.zip
+./gradlew runIde        # starts a sandbox IntelliJ with the plugin
+./gradlew buildPlugin   # creates build/distributions/code-space-intellij-<version>.zip
 ```
 
-Lo zip si installa da **Settings → Plugins → ⚙ → Install Plugin from Disk…**.
+Install the zip from **Settings → Plugins → ⚙ → Install Plugin from Disk…**. CI builds it on every push, see the root README.
 
-## Uso
+## Usage
 
-- Pannello **Code Space 3D** sul lato destro.
-- **Mostra in Code Space 3D** nel menu contestuale dell'editor e in **Tools**: apre il pannello sul simbolo sotto il cursore.
-- **Ricostruisci il grafo di Code Space** in **Tools**.
-- Muovendo il cursore nell'editor la vista segue; doppio clic su un metodo nella vista apre il codice.
-- I comandi della vista (ricerca con `/`, `I` per "Solo vicini", Backspace per salire di livello) sono gli stessi di VS Code.
+- **Code Space 3D** panel on the right side.
+- **Mostra in Code Space 3D** ("Show in Code Space 3D") in the editor context menu and under **Tools**: opens the panel on the symbol under the cursor.
+- **Ricostruisci il grafo di Code Space** ("Rebuild the Code Space graph") under **Tools**.
+- The view follows the cursor as you move it in the editor; double-clicking a method in the view opens its code.
+- View controls (search with `/`, `I` for neighbors only, Backspace to go up a level) are the same as in VS Code.
 
-## Differenze rispetto a VS Code
+## Differences from VS Code
 
-- **Repository**: ogni radice VCS del progetto è un repository; senza VCS, ogni content root.
-- **Legami più precisi**: i riferimenti sono risolti dalla PSI, quindi compaiono anche i tipi usati tramite `var` o con il nome qualificato. Il legame "usa" parte dalla classe che contiene il riferimento (anche annidata), non dalla prima classe del file.
-- **Chiamate**: quelle in uscita dalla risoluzione dei metodi chiamati, quelle in entrata da `MethodReferencesSearch` sullo scope del progetto.
-- Il grafo si costruisce in smart mode: finché l'IDE indicizza, la vista aspetta.
+- **Repositories**: each VCS root of the project is a repository; without VCS, each content root.
+- **More precise links**: references are resolved by the PSI, so types used through `var` or by fully qualified name show up too. A "uses" link starts from the class that contains the reference (nested classes included), not from the first class in the file.
+- **Calls**: outgoing calls come from resolving the called methods, incoming ones from `MethodReferencesSearch` over the project scope.
+- The graph is built in smart mode: while the IDE is indexing, the view waits.
 
-## File
+## Files
 
 ```
-Protocol.kt         specchio del protocollo (classi dati, id, messaggi)
-PsiGraphBuilder.kt  grafo dalla PSI, stessi id di graph-core
-PsiCalls.kt         chiamate in entrata e in uscita per i metodi di un tipo
-GraphIndex.kt       ricerche per posizione e per nome qualificato
-CodeSpacePanel.kt   JCEF, bridge JS, messaggi, sincronizzazione con l'editor, ricostruzione
-ViewerResources.kt  estrae il viewer dal jar e applica i colori del tema
-ToolWindow.kt       pannello, servizio di progetto, azioni
+Protocol.kt         Kotlin mirror of the protocol (data classes, ids, messages)
+PsiGraphBuilder.kt  graph from the PSI, same ids as graph-core
+PsiCalls.kt         incoming and outgoing calls for the methods of a type
+GraphIndex.kt       lookups by position and by qualified name
+CodeSpacePanel.kt   JCEF, JS bridge, messages, editor sync, rebuilds
+ViewerResources.kt  extracts the viewer from the jar and applies the theme colors
+ToolWindow.kt       panel, project service, actions
 ```
 
-## Stato
+## Status
 
-Il codice non è ancora stato compilato: va verificato con `./gradlew runIde`. Le versioni in `build.gradle.kts` (IntelliJ Platform Gradle Plugin 2.20.1, Kotlin 2.2.20, piattaforma 2025.3, Gradle 9.1) sono quelle indicate dalla documentazione JetBrains al momento della scrittura.
+The plugin compiles and packages in CI, but has not yet been run inside the IDE: try it with `./gradlew runIde` or by installing the zip produced by CI. The plugin's UI is in Italian.
