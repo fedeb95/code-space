@@ -1,62 +1,72 @@
 # Code Space 3D
 
-Il codice come spazio 3D navigabile: package, classi e metodi sono forme astratte, i legami tra componenti sono archi aggregati al livello che stai guardando, e più repository convivono nella stessa vista. Un core comune e un adattatore per ogni IDE.
+Code as a navigable 3D space: packages, classes and methods are abstract shapes, the links between components are edges aggregated at the level you are looking at, and several repositories live side by side in the same view. One shared core, one adapter per IDE.
 
-## Struttura
+## Layout
 
 ```
 packages/
-  protocol/     modello del grafo, convenzione sugli id, messaggi host ↔ viewer (+ schema JSON)
-  graph-core/   scanner Java e costruzione del grafo multi-repo, senza IDE; include una CLI
-  viewer/       vista 3D in HTML/JS: motore, skin, host astratto; il build produce dist/index.html
+  protocol/     graph model, id convention, host ↔ viewer messages (+ JSON schema)
+  graph-core/   Java scanner and multi-repository graph builder, no IDE needed; includes a CLI
+  viewer/       3D view in HTML/JS: engine, skins, abstract host; the build produces dist/index.html
 adapters/
-  vscode/       estensione VS Code (TypeScript): grafo da graph-core, chiamate dal language server
-  intellij/     plugin IntelliJ (Kotlin): grafo e chiamate dalla PSI, viewer dentro JCEF
+  vscode/       VS Code extension (TypeScript): graph from graph-core, calls from the language server
+  intellij/     IntelliJ plugin (Kotlin): graph and calls from the PSI, viewer inside JCEF
 ```
 
-Cosa è condiviso e cosa no:
+What is shared and what is not:
 
 | | VS Code | IntelliJ |
 |---|---|---|
-| Vista 3D | `packages/viewer` | stesso `packages/viewer`, caricato in JCEF |
-| Grafo | `graph-core` (scanner) | PSI dell'IDE, stessi id e stesse regole |
-| Chiamate | call hierarchy del language server | `MethodReferencesSearch` e risoluzione PSI |
-| Messaggi | `acquireVsCodeApi` | `window.codeSpaceBridge` (JBCefJSQuery) |
+| 3D view | `packages/viewer` | the same `packages/viewer`, loaded in JCEF |
+| Graph | `graph-core` (scanner) | the IDE's PSI, same ids and same rules |
+| Calls | language server call hierarchy | `MethodReferencesSearch` and PSI resolution |
+| Messages | `acquireVsCodeApi` | `window.codeSpaceBridge` (JBCefJSQuery) |
 
-## Comandi
+## Download the plugins
+
+Every push to `main` and every pull request builds both plugins with GitHub Actions. Download them from the run page (**Actions → Build plugins → run → Artifacts**; you need to be signed in to GitHub):
+
+- `code-space-vscode`: the `.vsix` file, installed with **Install from VSIX…**
+- `code-space-intellij`: the `.zip` file, installed with **Settings → Plugins → ⚙ → Install Plugin from Disk…**
+
+For a public, permanent release, push a tag such as `git tag v0.2.0 && git push origin v0.2.0`: the pipeline publishes a GitHub Release with both files attached, downloadable by anyone.
+
+## Commands
 
 ```bash
 npm install
-npm run build             # viewer, estensione VS Code, CLI; copia il viewer negli adattatori
-npm test                  # test di scanner e grafo su due repository di prova
+npm run build             # viewer, VS Code extension, CLI; copies the viewer into the adapters
+npm test                  # scanner and graph tests on two sample repositories
 npm run typecheck
-npm run package:vscode    # dist/code-space-vscode-<versione>.vsix
-npm run graph -- <repo1> <repo2> --out grafo.json   # grafo da riga di comando
+npm run package:vscode    # dist/code-space-vscode-<version>.vsix
+npm run graph -- <repo1> <repo2> --out graph.json   # build a graph from the command line
 ```
 
-Il plugin IntelliJ si compila con Gradle dalla sua cartella, dopo `npm run build`:
+The IntelliJ plugin is built with Gradle from its own folder, after `npm run build`:
 
 ```bash
 cd adapters/intellij
-./gradlew runIde          # avvia un IntelliJ di prova con il plugin
-./gradlew buildPlugin     # build/distributions/code-space-intellij-<versione>.zip
+./gradlew runIde          # starts a sandbox IntelliJ with the plugin
+./gradlew buildPlugin     # build/distributions/code-space-intellij-<version>.zip
 ```
 
-## Aggiungere un IDE
+## Adding an IDE
 
-Un adattatore deve fare quattro cose, tutte descritte in `packages/protocol/schema/protocol.schema.json` e in `packages/viewer/src/host.ts`:
+An adapter has four jobs, all described in `packages/protocol/schema/protocol.schema.json` and `packages/viewer/src/host.ts`:
 
-1. **Mostrare il viewer**: caricare `packages/viewer/dist/index.html` in una webview. Se vuole, sostituisce il commento `<!-- code-space:theme -->` con le variabili CSS del suo tema.
-2. **Ricevere i messaggi**: definire `window.codeSpaceBridge = { post(json) {…} }` e lanciare l'evento `codeSpaceBridgeReady`. I messaggi già in coda (per primo `ready`) partono in quel momento.
-3. **Inviare il grafo**: `window.postMessage({type: 'graph', graph}, '*')`, con gli id della convenzione (`r:`, `p:`, `t:`, `m:`). In alternativa al proprio analizzatore può usare la CLI di `graph-core`.
-4. **Navigare**: aprire il file su `open`, rispondere a `loadCalls` con `calls`, inviare `reveal` quando il cursore si sposta.
+1. **Show the viewer**: load `packages/viewer/dist/index.html` in a webview. Optionally replace the `<!-- code-space:theme -->` comment with CSS variables for the IDE theme.
+2. **Receive messages**: define `window.codeSpaceBridge = { post(json) {…} }` and dispatch the `codeSpaceBridgeReady` event. Messages already queued (`ready` first) are delivered at that moment.
+3. **Send the graph**: `window.postMessage({type: 'graph', graph}, '*')`, using the id convention (`r:`, `p:`, `t:`, `m:`). Instead of its own analyzer, it can use the `graph-core` CLI.
+4. **Navigate**: open the file on `open`, answer `loadCalls` with `calls`, send `reveal` when the cursor moves.
 
-## Stato
+## Status
 
-- VS Code: provato con i test, in un VS Code simulato e con la vista in un browser; non ancora su un progetto reale.
-- IntelliJ: codice scritto ma **mai compilato**. Va compilato e provato con `./gradlew runIde`.
-- Lo stesso viewer è provato in un browser sia con l'host VS Code sia con il bridge generico usato da IntelliJ.
+- VS Code: covered by tests, a simulated VS Code and the view running in a browser; not yet tried on a real project.
+- IntelliJ: compiles and packages in CI, but has not yet been run inside the IDE (`./gradlew runIde`).
+- The same viewer is tested in a browser with both the VS Code host and the generic bridge used by IntelliJ.
+- The plugins' user interface is in Italian.
 
-## Licenza
+## License
 
 [MIT](LICENSE) © 2026 fedeb95

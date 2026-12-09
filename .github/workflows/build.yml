@@ -1,0 +1,103 @@
+name: Build plugins
+
+# On every push and pull request: tests, then both plugins as artifacts
+# downloadable from the run page (Actions → run → Artifacts).
+# On a v* tag (e.g. v0.2.0) it also creates a Release with the files attached.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vscode:
+    name: Core and VS Code extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package:vscode
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: code-space-vscode
+          path: dist/*.vsix
+          if-no-files-found: error
+
+      # the built viewer is bundled into the IntelliJ plugin
+      - uses: actions/upload-artifact@v6
+        with:
+          name: viewer
+          path: packages/viewer/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  intellij:
+    name: IntelliJ plugin
+    needs: vscode
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: adapters/intellij
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: viewer
+          path: adapters/intellij/src/main/resources/viewer
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - run: ./gradlew buildPlugin --stacktrace
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: code-space-intellij
+          path: adapters/intellij/build/distributions/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [vscode, intellij]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: code-space-*
+          merge-multiple: true
+          path: release
+
+      - name: Create the release with the plugins attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Code Space 3D $GITHUB_REF_NAME" \
+            --generate-notes
