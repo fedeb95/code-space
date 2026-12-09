@@ -1,0 +1,10 @@
+{
+  "name": "@code-space/graph-core",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Scanner Java e costruzione del grafo multi-repository, senza dipendenze da un IDE.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "bin": { "code-space-graph": "dist/cli.js" },
+  "dependencies": { "@code-space/protocol": "*" }
+}

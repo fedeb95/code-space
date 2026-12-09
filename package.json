@@ -1,0 +1,27 @@
+{
+  "name": "code-space-monorepo",
+  "private": true,
+  "description": "Code Space 3D: core comune (protocollo, grafo, vista 3D) e adattatori per gli IDE.",
+  "workspaces": [
+    "packages/protocol",
+    "packages/graph-core",
+    "packages/viewer",
+    "adapters/vscode"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node build.mjs && node packages/graph-core/dist/test.js",
+    "graph": "node packages/graph-core/dist/cli.js",
+    "package:vscode": "node build.mjs && npm run package -w adapters/vscode"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/three": "^0.187.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

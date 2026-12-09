@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://code-space.dev/protocol/v1",
+  "title": "Code Space 3D – protocollo v1",
+  "description": "Equivalente JSON di packages/protocol/src/index.ts, per gli adattatori non TypeScript. Id: repo 'r:<repo>', package 'p:<repo>:<package>', tipo 't:<repo>:<fqn>', metodo 'm:<idTipo>#<nome>@<riga>'. Righe 0-based; per i metodi è la riga del nome. Tipi annidati: fqn con il punto (Outer.Inner).",
+  "$defs": {
+    "NodeKind": { "enum": ["repo", "package", "class", "interface", "enum", "record", "annotation", "method"] },
+    "EdgeKind": { "enum": ["uses", "extends", "implements", "calls"] },
+    "CodeNode": {
+      "type": "object",
+      "required": ["id", "kind", "name", "fqn", "repo", "weight"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/NodeKind" },
+        "name": { "type": "string", "description": "Etichetta breve; i metodi finiscono con '()'" },
+        "fqn": { "type": "string" },
+        "parent": { "type": "string", "description": "repo > package > tipo > (tipo annidato) > metodo" },
+        "repo": { "type": "string" },
+        "uri": { "type": "string", "description": "URL del file (file:///…), usato dall'host per aprirlo" },
+        "line": { "type": "integer", "minimum": 0 },
+        "endLine": { "type": "integer", "minimum": 0 },
+        "weight": { "type": "number", "description": "Righe per tipi e metodi; somma dei figli per package e repo" }
+      }
+    },
+    "CodeEdge": {
+      "type": "object",
+      "required": ["source", "target", "kind", "crossRepo"],
+      "properties": {
+        "source": { "type": "string" },
+        "target": { "type": "string" },
+        "kind": { "$ref": "#/$defs/EdgeKind" },
+        "crossRepo": { "type": "boolean" }
+      }
+    },
+    "CodeGraph": {
+      "type": "object",
+      "required": ["nodes", "edges", "repos", "warnings"],
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/CodeNode" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/CodeEdge" } },
+        "repos": { "type": "array", "items": { "type": "string" } },
+        "source": { "type": "string" },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ToWebview": {
+      "description": "Dall'host al viewer, con window.postMessage",
+      "oneOf": [
+        { "type": "object", "required": ["type", "graph"], "properties": { "type": { "const": "graph" }, "graph": { "$ref": "#/$defs/CodeGraph" } } },
+        { "type": "object", "required": ["type", "typeId", "edges"], "properties": { "type": { "const": "calls" }, "typeId": { "type": "string" }, "edges": { "type": "array", "items": { "$ref": "#/$defs/CodeEdge" } } } },
+        { "type": "object", "required": ["type", "id"], "properties": { "type": { "const": "reveal" }, "id": { "type": "string" } } },
+        { "type": "object", "required": ["type", "text"], "properties": { "type": { "const": "status" }, "text": { "type": "string" } } }
+      ]
+    },
+    "FromWebview": {
+      "description": "Dal viewer all'host, con window.codeSpaceBridge.post(json) o l'API di VS Code",
+      "oneOf": [
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "ready" } } },
+        { "type": "object", "required": ["type", "id"], "properties": { "type": { "const": "open" }, "id": { "type": "string" } } },
+        { "type": "object", "required": ["type", "typeId"], "properties": { "type": { "const": "loadCalls" }, "typeId": { "type": "string" } } },
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "refresh" } } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "name": "code-space",
+  "displayName": "Code Space 3D",
+  "description": "Esplora il codice Java in 3D: componenti come forme astratte, legami tra classi e package, anche tra più repository.",
+  "version": "0.2.0",
+  "publisher": "code-space",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "java",
+    "3d",
+    "graph",
+    "architecture",
+    "navigation"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:java"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "codeSpace.open",
+        "title": "Code Space: apri la vista 3D",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "codeSpace.refresh",
+        "title": "Code Space: ricostruisci il grafo"
+      },
+      {
+        "command": "codeSpace.revealCurrent",
+        "title": "Code Space: mostra il simbolo corrente nella vista 3D"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "codeSpace.open",
+          "when": "resourceLangId == java",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Code Space 3D",
+      "properties": {
+        "codeSpace.extraRepositories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Percorsi assoluti di altri repository da includere nel grafo, oltre alle cartelle del workspace."
+        },
+        "codeSpace.detectNestedRepositories": {
+          "type": "boolean",
+          "default": true,
+          "description": "Tratta come repository separati le sottocartelle (fino a 2 livelli) che contengono una cartella .git."
+        },
+        "codeSpace.exclude": {
+          "type": "string",
+          "default": "**/{node_modules,target,build,out,bin,.gradle,.git,generated}/**",
+          "description": "Glob dei file da escludere dalla scansione."
+        },
+        "codeSpace.followEditor": {
+          "type": "boolean",
+          "default": true,
+          "description": "Quando sposti il cursore nell'editor, la vista 3D mette a fuoco il simbolo corrispondente."
+        }
+      }
+    }
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "scripts": {
+    "package": "node -e \"require('fs').mkdirSync('../../dist',{recursive:true})\" && vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links -o ../../dist/code-space-vscode-0.2.0.vsix"
+  },
+  "dependencies": {
+    "@code-space/protocol": "*",
+    "@code-space/graph-core": "*",
+    "@code-space/viewer": "*"
+  }
+}

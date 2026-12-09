@@ -1,0 +1,13 @@
+{
+  "name": "@code-space/viewer",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Vista 3D del grafo, indipendente dall'IDE. Il build produce dist/index.html, viewer.js e viewer.css.",
+  "main": "src/main.ts",
+  "dependencies": {
+    "@code-space/protocol": "*",
+    "3d-force-graph": "^1.80.3",
+    "three": "^0.187.0",
+    "three-spritetext": "^1.10.0"
+  }
+}

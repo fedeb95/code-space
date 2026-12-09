@@ -1,0 +1,9 @@
+node_modules/
+dist/
+packages/*/dist/
+adapters/vscode/media/viewer.*
+adapters/intellij/src/main/resources/viewer/
+adapters/intellij/build/
+adapters/intellij/.gradle/
+adapters/intellij/.intellijPlatform/
+*.vsix

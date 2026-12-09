@@ -1,0 +1,36 @@
+<idea-plugin>
+    <id>dev.codespace.intellij</id>
+    <name>Code Space 3D</name>
+    <vendor>Code Space</vendor>
+    <description><![CDATA[
+      Esplora il codice Java in 3D: package, classi e metodi come forme astratte,
+      legami (usa, estende, implementa, chiama) aggregati al livello che stai guardando,
+      anche tra più repository. Stessa vista dell'estensione per VS Code.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.java</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Code Space 3D"
+                    anchor="right"
+                    icon="AllIcons.Toolwindows.ToolWindowHierarchy"
+                    factoryClass="dev.codespace.intellij.CodeSpaceToolWindowFactory"/>
+    </extensions>
+
+    <actions>
+        <action id="CodeSpace.Reveal"
+                class="dev.codespace.intellij.RevealInCodeSpaceAction"
+                text="Mostra in Code Space 3D"
+                description="Apre la vista 3D sul simbolo sotto il cursore">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+        <action id="CodeSpace.Refresh"
+                class="dev.codespace.intellij.RefreshCodeSpaceAction"
+                text="Ricostruisci il grafo di Code Space"
+                description="Rianalizza il progetto e aggiorna la vista 3D">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>
