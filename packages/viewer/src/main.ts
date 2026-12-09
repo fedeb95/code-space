@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { CodeEdge, CodeGraph, CodeNode, EdgeKind, ToWebview, ViewerState } from '@code-space/protocol';
 import { abstractSkin, HullVisual, NodeVisual, Skin } from './skin';
 import { createHost } from './host';
+import { withPackageTree } from './packageTree';
 
 // ---------- tipi ----------
 
@@ -12,6 +13,14 @@ interface VNode extends NodeObject {
   id: string;
   data: CodeNode;
   visual?: NodeVisual;
+  /** Nodo fuori dal componente in cui si è entrati, mostrato solo perché ha legami con l'interno. */
+  ghost?: boolean;
+}
+
+/** Un punto della cronologia di navigazione. */
+interface NavPoint {
+  scope: string | null;
+  selected: string | null;
 }
 
 interface VLink extends LinkObject<VNode> {
@@ -51,6 +60,13 @@ let currentLinks: VLink[] = [];
 let shownIds = new Set<string>();
 let firstGraph = !saved;
 let fitPending = false;
+let scope: string | null = saved?.scope ?? null;
+/** Antenati del componente corrente (compreso), per sapere cosa sta dentro e cosa fuori. */
+let scopePath = new Set<string>();
+const history: { back: NavPoint[]; forward: NavPoint[] } = { back: [], forward: [] };
+/** Posizioni salvate: un nodo già visto torna sempre nello stesso punto. */
+const positions = new Map<string, [number, number, number]>(Object.entries(saved?.positions ?? {}));
+const MAX_SAVED_POSITIONS = 6000;
 
 const css = getComputedStyle(document.body);
 const cssVar = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
@@ -63,6 +79,10 @@ const app = document.getElementById('app')!;
 app.innerHTML = `
   <div id="graph"></div>
   <header id="bar">
+    <div class="nav-buttons">
+      <button id="btn-back" title="Indietro (Alt+←)" aria-label="Indietro">←</button>
+      <button id="btn-forward" title="Avanti (Alt+→)" aria-label="Avanti">→</button>
+    </div>
     <div id="search-wrap">
       <input id="search" type="text" placeholder="Cerca classe, metodo, package…  ( / )" autocomplete="off" spellcheck="false">
       <ul id="results" hidden></ul>
@@ -72,6 +92,7 @@ app.innerHTML = `
     <button id="btn-isolate" title="Mostra solo la selezione e i suoi vicini (I)">Solo vicini</button>
     <button id="btn-collapse" title="Comprimi tutto">Comprimi</button>
     <button id="btn-fit" title="Inquadra tutto">Inquadra</button>
+    <button id="btn-layout" title="Dimentica le posizioni salvate e ricalcola il layout">Layout iniziale</button>
     <button id="btn-refresh" title="Ricostruisci il grafo">Aggiorna</button>
   </header>
   <aside id="details" hidden></aside>
@@ -95,7 +116,7 @@ Graph.backgroundColor(bgColor)
   .showNavInfo(false)
   .nodeId('id')
   .nodeThreeObject((n: VNode) => {
-    const visual = skin.createNode({ ...n.data, name: displayName(n.data) }, repoColor(n.data.repo), isExpandable(n.id), textColor);
+    const visual = skin.createNode(n.data, repoColor(n.data.repo), isExpandable(n.id), textColor, !!n.ghost);
     n.visual = visual;
     return visual.object;
   })
@@ -117,7 +138,15 @@ Graph.backgroundColor(bgColor)
   .onBackgroundClick(() => select(null))
   .onEngineTick(() => updateHulls())
   .onNodeDrag(() => updateHulls())
+  .onNodeDragEnd((n: VNode) => {
+    // il nodo resta dove l'hai lasciato
+    if (!n.ghost) pin(n);
+    save();
+  })
   .onEngineStop(() => {
+    // a layout fermo, ogni nodo resta fermo: le aperture successive muovono solo i nuovi
+    for (const v of Graph.graphData().nodes as VNode[]) if (!v.ghost) pin(v);
+    save();
     if (fitPending) {
       fitPending = false;
       Graph.zoomToFit(700, 60);
@@ -193,19 +222,33 @@ function chain(id: string): CodeNode[] {
  */
 function representative(id: string): string {
   const c = chain(id);
-  for (let i = 0; i < c.length; i++) {
+  let start = 0;
+  if (scope) {
+    start = c.findIndex((n) => n.id === scope);
+    if (start < 0) {
+      // fuori dal componente: lo rappresenta il primo antenato che non è sul percorso
+      // del componente (un package vicino, un altro repository…)
+      return c.find((n) => !scopePath.has(n.id))?.id ?? '';
+    }
+  }
+  for (let i = start; i < c.length; i++) {
     const n = c[i];
     const last = i === c.length - 1;
-    if (expanded.has(n.id) && (isContainerKind(n) || !last)) continue;
+    const open = expanded.has(n.id) || n.id === scope;
+    if (open && (isContainerKind(n) || !last)) continue;
     return n.id;
   }
   // un repository o package aperto non è più un nodo: lo rappresentano i suoi figli
   return '';
 }
 
-/** Nelle etichette 3D un package mostra solo l'ultimo segmento; il nome intero è nel tooltip. */
-function displayName(n: CodeNode) {
-  return n.kind === 'package' ? n.name.split('.').pop() || n.name : n.name;
+/** Dentro il componente corrente (o tutto, se non si è entrati in nulla). */
+function isInside(id: string) {
+  return !scope || chain(id).some((n) => n.id === scope);
+}
+
+function updateScopePath() {
+  scopePath = new Set(scope ? chain(scope).map((n) => n.id) : []);
 }
 
 function repoColor(repo: string) {
@@ -221,29 +264,66 @@ function allEdges(): CodeEdge[] {
   return out;
 }
 
+/** Il nodo da mostrare per `id`, ricreato se cambia tra "dentro" e "fuori" (l'aspetto è diverso). */
+function vnodeFor(n: CodeNode, ghost: boolean): VNode {
+  let v = vnodes.get(n.id);
+  if (v && !!v.ghost === ghost) return v;
+  const old = v;
+  v = { id: n.id, data: n, ghost };
+  if (old) {
+    v.x = old.x; v.y = old.y; v.z = old.z;
+  } else if (!ghost && positions.has(n.id)) {
+    const [x, y, z] = positions.get(n.id)!;
+    v.x = x; v.y = y; v.z = z;
+    v.fx = x; v.fy = y; v.fz = z;
+  } else {
+    // i nuovi nodi nascono vicino al loro contenitore
+    const parentV = n.parent ? nearestPlaced(n.parent) : undefined;
+    if (parentV) {
+      v.x = (parentV.x ?? 0) + (Math.random() - 0.5) * 12;
+      v.y = (parentV.y ?? 0) + (Math.random() - 0.5) * 12;
+      v.z = (parentV.z ?? 0) + (Math.random() - 0.5) * 12;
+    }
+  }
+  if (!ghost && old?.fx !== undefined) {
+    v.fx = old.fx; v.fy = old.fy; v.fz = old.fz;
+  }
+  vnodes.set(n.id, v);
+  return v;
+}
+
+function pin(v: VNode) {
+  if (v.x === undefined) return;
+  v.fx = v.x; v.fy = v.y; v.fz = v.z;
+  positions.delete(v.id); // reinserito in fondo: le posizioni più vecchie escono per prime
+  positions.set(v.id, [v.x, v.y ?? 0, v.z ?? 0]);
+}
+
 function rebuildView() {
+  updateScopePath();
   const shown: VNode[] = [];
   for (const n of graph.nodes) {
-    if (representative(n.id) !== n.id) continue;
-    let v = vnodes.get(n.id);
-    if (!v) {
-      v = { id: n.id, data: n };
-      // i nuovi nodi nascono vicino al loro contenitore
-      const parentV = n.parent ? nearestPlaced(n.parent) : undefined;
-      if (parentV) {
-        v.x = (parentV.x ?? 0) + (Math.random() - 0.5) * 12;
-        v.y = (parentV.y ?? 0) + (Math.random() - 0.5) * 12;
-        v.z = (parentV.z ?? 0) + (Math.random() - 0.5) * 12;
-      }
-      vnodes.set(n.id, v);
-    }
-    shown.push(v);
+    if (!isInside(n.id) || representative(n.id) !== n.id) continue;
+    shown.push(vnodeFor(n, false));
   }
   shownIds = new Set(shown.map((v) => v.id));
 
+  // nodi esterni che hanno legami con l'interno del componente
+  const edges = allEdges().filter((e) => visibleKinds.has(e.kind));
+  if (scope) {
+    for (const e of edges) {
+      const s = representative(e.source);
+      const t = representative(e.target);
+      const outer = shownIds.has(s) && t && !shownIds.has(t) && !isInside(t) ? t
+        : shownIds.has(t) && s && !shownIds.has(s) && !isInside(s) ? s : '';
+      if (!outer) continue;
+      shown.push(vnodeFor(byId.get(outer)!, true));
+      shownIds.add(outer);
+    }
+  }
+
   const agg = new Map<string, VLink>();
-  for (const e of allEdges()) {
-    if (!visibleKinds.has(e.kind)) continue;
+  for (const e of edges) {
     const s = representative(e.source);
     const t = representative(e.target);
     if (s === t || !shownIds.has(s) || !shownIds.has(t)) continue;
@@ -267,9 +347,15 @@ function rebuildView() {
   if (selected && !shownIds.has(selected)) selected = null;
   computeNeighbors();
   Graph.graphData({ nodes: shown, links: [...currentLinks, ...structural] });
+  // se tutto ha già una posizione salvata, non c'è layout da aspettare
+  if (fitPending && shown.every((v) => v.ghost || v.fx !== undefined)) {
+    fitPending = false;
+    setTimeout(() => Graph.zoomToFit(600, 60), 80);
+  }
   applyFocus();
   renderLegend();
   renderDetails();
+  renderNav();
   save();
 }
 
@@ -328,7 +414,8 @@ function applyFocus() {
   for (const v of vnodes.values()) {
     if (!v.visual) continue;
     const focused = !selected || v.id === selected || neighbors.has(v.id);
-    for (const m of v.visual.materials) (m as THREE.Material & { opacity: number }).opacity = focused ? 0.95 : 0.12;
+    const base = v.ghost ? 0.4 : 0.95;
+    for (const m of v.visual.materials) (m as THREE.Material & { opacity: number }).opacity = focused ? base : 0.1;
     // con molti nodi le etichette dei metodi compaiono solo attorno alla selezione
     const quiet = many && v.data.kind === 'method' && !(v.id === selected || neighbors.has(v.id));
     v.visual.label.visible = focused && !quiet;
@@ -351,7 +438,7 @@ function updateHulls() {
     let p = v.data.parent;
     while (p) {
       const pn = byId.get(p);
-      if (pn && isContainerKind(pn) && expanded.has(p)) {
+      if (pn && isContainerKind(pn) && expanded.has(p) && !scopePath.has(p) && !v.ghost) {
         const list = groups.get(p) ?? [];
         list.push(v);
         groups.set(p, list);
@@ -397,11 +484,90 @@ function onNodeClick(n: VNode) {
   const double = lastClick.id === n.id && now - lastClick.time < 350;
   lastClick = { id: n.id, time: now };
   if (double) {
-    if (isExpandable(n.id)) toggle(n.id);
+    if (n.ghost) goTo(n.id);
+    else if (isExpandable(n.id)) enter(n.id);
     else open(n.id);
     return;
   }
   select(n.id);
+}
+
+// ---------- entrare, uscire, cronologia ----------
+
+const here = (): NavPoint => ({ scope, selected });
+
+function navigate(to: NavPoint, record = true) {
+  if (record) {
+    history.back.push(here());
+    if (history.back.length > 100) history.back.shift();
+    history.forward.length = 0;
+  }
+  const scopeChanged = to.scope !== scope;
+  scope = to.scope && byId.has(to.scope) ? to.scope : null;
+  selected = to.selected && byId.has(to.selected) ? to.selected : null;
+  if (scopeChanged) fitPending = true;
+  rebuildView();
+  if (!scopeChanged && selected) setTimeout(() => flyTo(selected!), 60);
+}
+
+/** Il componente diventa l'intera scena: si vede solo il suo contenuto, più i legami verso fuori. */
+function enter(id: string) {
+  const n = byId.get(id);
+  if (!n || !isExpandable(id) || id === scope) return;
+  if (isTypeKind(n) && !callEdges.has(id) && visibleKinds.has('calls')) host.post({ type: 'loadCalls', typeId: id });
+  navigate({ scope: id, selected: null });
+}
+
+/** Esce di un livello: il componente corrente torna a essere un nodo, selezionato. */
+function exitScope() {
+  if (!scope) return;
+  const current = scope;
+  expanded.delete(current);
+  const parent = byId.get(current)?.parent;
+  // il repository non è un livello utile da cui guardare: da lì si torna a "tutto"
+  const up = parent && byId.get(parent)?.kind !== 'repo' ? parent : null;
+  if (!up && parent) expanded.add(parent);
+  navigate({ scope: up, selected: current });
+}
+
+/** Porta a un nodo esterno: entra nel suo contenitore e lo seleziona. */
+function goTo(id: string) {
+  const n = byId.get(id);
+  if (!n) return;
+  const parent = n.parent ? byId.get(n.parent) : undefined;
+  const up = parent && parent.kind !== 'repo' ? parent.id : null;
+  if (!up && parent) expanded.add(parent.id);
+  navigate({ scope: up, selected: id });
+}
+
+function goBack() {
+  const to = history.back.pop();
+  if (!to) return;
+  history.forward.push(here());
+  navigate(to, false);
+}
+
+function goForward() {
+  const to = history.forward.pop();
+  if (!to) return;
+  history.back.push(here());
+  navigate(to, false);
+}
+
+function renderNav() {
+  $<HTMLButtonElement>('btn-back').disabled = history.back.length === 0;
+  $<HTMLButtonElement>('btn-forward').disabled = history.forward.length === 0;
+}
+
+/** Dimentica le posizioni salvate e lascia che il layout si ricalcoli da zero. */
+function resetLayout() {
+  positions.clear();
+  for (const v of vnodes.values()) {
+    v.fx = undefined; v.fy = undefined; v.fz = undefined;
+  }
+  fitPending = true;
+  Graph.d3ReheatSimulation();
+  save();
 }
 
 function select(id: string | null, fly = false) {
@@ -440,8 +606,9 @@ function collapse(id: string) {
 function goUp(id: string) {
   const n = byId.get(id);
   if (!n) return;
-  if (isTypeKind(n) && expanded.has(id)) return collapse(id);
-  if (n.parent) collapse(n.parent);
+  if (isTypeKind(n) && expanded.has(id) && id !== scope) return collapse(id);
+  if (!n.parent || n.parent === scope || id === scope || !isInside(n.parent)) return exitScope();
+  collapse(n.parent);
 }
 
 function open(id: string) {
@@ -450,13 +617,21 @@ function open(id: string) {
 }
 
 /** Apre i contenitori necessari, seleziona il nodo e ci vola sopra. */
-function reveal(id: string) {
+function reveal(id: string, record = true) {
   const c = chain(id);
   if (!c.length) return;
+  const from = here();
+  // se il nodo è fuori dal componente corrente, si esce fino a "tutto"
+  if (!isInside(id)) scope = null;
   for (const n of c.slice(0, -1)) expanded.add(n.id);
+  updateScopePath();
+  selected = representative(id);
+  if (record && (from.scope !== scope || from.selected !== selected)) {
+    history.back.push(from);
+    history.forward.length = 0;
+  }
   rebuildView();
-  select(representative(id));
-  setTimeout(() => flyTo(representative(id)), 450);
+  setTimeout(() => selected && flyTo(selected), 450);
 }
 
 function flyTo(id: string) {
@@ -483,20 +658,35 @@ function linkTooltip(l: VLink) {
 }
 
 function renderCrumbs() {
-  if (!selected) {
-    crumbsEl.innerHTML = `<span class="muted">${graph.repos.length} repository</span>`;
+  const home = `<button class="crumb${scope ? '' : ' scope'}" data-id="" title="Tutti i repository">⌂ ${graph.repos.length} repository</button>`;
+  const target = selected ?? scope;
+  if (!target) {
+    crumbsEl.innerHTML = home;
     return;
   }
-  crumbsEl.innerHTML = chain(selected)
-    .map((n) => `<button class="crumb" data-id="${esc(n.id)}" title="Torna a questo livello">${esc(n.name)}</button>`)
-    .join('<span class="sep">›</span>');
+  const items = chain(target).map((n) => {
+    const cls = scopePath.has(n.id) ? (n.id === scope ? 'crumb scope' : 'crumb') : 'crumb inner';
+    const title = scopePath.has(n.id) ? 'Entra in questo livello' : 'Seleziona';
+    return `<button class="${cls}" data-id="${esc(n.id)}" title="${title}">${esc(n.name)}</button>`;
+  });
+  crumbsEl.innerHTML = [home, ...items].join('<span class="sep">›</span>');
 }
 crumbsEl.addEventListener('click', (e) => {
-  const id = (e.target as HTMLElement).closest<HTMLElement>('.crumb')?.dataset.id;
-  if (!id) return;
+  const btn = (e.target as HTMLElement).closest<HTMLElement>('.crumb');
+  if (!btn) return;
+  const id = btn.dataset.id!;
+  if (!id) return navigate({ scope: null, selected: null });
   const n = byId.get(id)!;
+  if (scopePath.has(id)) {
+    // un livello sopra (o uguale) a quello corrente: ci si entra
+    if (n.kind === 'repo') {
+      expanded.add(id);
+      navigate({ scope: null, selected: null });
+    } else if (id !== scope) navigate({ scope: id, selected: null });
+    return;
+  }
   if (expanded.has(id) && (isContainerKind(n) || isTypeKind(n))) collapse(id);
-  else select(representative(id), true);
+  else navigate({ scope, selected: representative(id) });
 });
 
 function renderDetails() {
@@ -535,8 +725,9 @@ function renderDetails() {
     <div class="mono small">${esc(n.fqn)}</div>
     <div class="actions">
       ${n.uri ? '<button id="a-open" title="Invio">Apri nel codice</button>' : ''}
-      ${expandable ? `<button id="a-toggle" title="Spazio o doppio clic">${isOpen ? 'Chiudi' : 'Apri'}</button>` : ''}
-      ${n.parent ? '<button id="a-up" title="Backspace o clic destro">Livello su</button>' : ''}
+      ${expandable && n.id !== scope ? '<button id="a-enter" title="Doppio clic">Entra</button>' : ''}
+      ${expandable ? `<button id="a-toggle" title="Spazio: apre qui, senza entrare">${isOpen ? 'Chiudi' : 'Apri qui'}</button>` : ''}
+      ${n.parent || scope ? '<button id="a-up" title="Backspace o clic destro">Livello su</button>' : ''}
     </div>
     ${isTypeKind(n) && isOpen && !calls ? '<p class="muted small">Carico le chiamate dal language server…</p>' : ''}
     <div class="lists">
@@ -545,10 +736,15 @@ function renderDetails() {
       ${!out.size && !inc.size ? '<p class="muted small">Nessun legame visibile a questo livello.</p>' : ''}
     </div>`;
   detailsEl.querySelector('#a-open')?.addEventListener('click', () => open(n.id));
+  detailsEl.querySelector('#a-enter')?.addEventListener('click', () => enter(n.id));
   detailsEl.querySelector('#a-toggle')?.addEventListener('click', () => toggle(n.id));
   detailsEl.querySelector('#a-up')?.addEventListener('click', () => goUp(n.id));
   detailsEl.querySelectorAll<HTMLElement>('.jump').forEach((b) =>
-    b.addEventListener('click', () => select(b.dataset.id!, true)),
+    b.addEventListener('click', () => {
+      const id = b.dataset.id!;
+      if (vnodes.get(id)?.ghost) goTo(id);
+      else navigate({ scope, selected: id });
+    }),
   );
 }
 
@@ -639,30 +835,44 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '/') { searchEl.focus(); e.preventDefault(); return; }
   if (e.key === 'Escape') { isolate = false; select(null); return; }
   if (e.key.toLowerCase() === 'i') { isolate = !isolate; applyFocus(); updateHulls(); save(); return; }
-  if (!selected) return;
+  if (e.altKey && e.key === 'ArrowLeft') { goBack(); e.preventDefault(); return; }
+  if (e.altKey && e.key === 'ArrowRight') { goForward(); e.preventDefault(); return; }
+  if (!selected) {
+    if (e.key === 'Backspace' && scope) { exitScope(); e.preventDefault(); }
+    return;
+  }
   if (e.key === 'Enter') open(selected);
   else if (e.key === ' ') { toggle(selected); e.preventDefault(); }
+  else if (e.key.toLowerCase() === 'e') enter(selected);
   else if (e.key === 'Backspace') { goUp(selected); e.preventDefault(); }
   else if (e.key.toLowerCase() === 'f') flyTo(selected);
 });
 $('btn-isolate').addEventListener('click', () => { isolate = !isolate; applyFocus(); updateHulls(); save(); });
 $('btn-collapse').addEventListener('click', () => {
-  expanded.clear();
+  // chiude tutto ciò che è aperto dentro il livello corrente
+  for (const e of [...expanded]) if (isInside(e) && e !== scope && !scopePath.has(e)) expanded.delete(e);
   for (const r of graph.repos) expanded.add(`r:${r}`);
   selected = null;
   fitPending = true;
   rebuildView();
 });
 $('btn-fit').addEventListener('click', () => Graph.zoomToFit(600, 40));
+$('btn-layout').addEventListener('click', resetLayout);
+$('btn-back').addEventListener('click', goBack);
+$('btn-forward').addEventListener('click', goForward);
 $('btn-refresh').addEventListener('click', () => host.post({ type: 'refresh' }));
 
 function save() {
-  host.setState({ expanded: [...expanded], selected, kinds: [...visibleKinds], isolate });
+  while (positions.size > MAX_SAVED_POSITIONS) positions.delete(positions.keys().next().value!);
+  const rounded: Record<string, [number, number, number]> = {};
+  for (const [id, [x, y, z]] of positions) rounded[id] = [Math.round(x), Math.round(y), Math.round(z)];
+  host.setState({ expanded: [...expanded], selected, kinds: [...visibleKinds], isolate, scope, positions: rounded });
 }
 
 // ---------- messaggi dall'estensione ----------
 
-function setGraph(g: CodeGraph) {
+function setGraph(incoming: CodeGraph) {
+  const g = withPackageTree(incoming);
   graph = g;
   byId.clear();
   children.clear();
@@ -675,16 +885,17 @@ function setGraph(g: CodeGraph) {
   vnodes.clear();
   for (const [id, v] of old) {
     const n = byId.get(id);
-    if (n) vnodes.set(id, { id, data: n, x: v.x, y: v.y, z: v.z });
+    if (n) vnodes.set(id, { id, data: n, ghost: v.ghost, x: v.x, y: v.y, z: v.z, fx: v.fx, fy: v.fy, fz: v.fz });
   }
   for (const e of [...expanded]) if (!byId.has(e)) expanded.delete(e);
   for (const k of [...callEdges.keys()]) if (!byId.has(k)) callEdges.delete(k);
   if (selected && !byId.has(selected)) selected = null;
+  if (scope && !byId.has(scope)) scope = null;
 
   if (firstGraph) {
-    // all'inizio: repository aperti (si vedono i package) se non sono troppi
-    const packages = g.nodes.filter((n) => n.kind === 'package').length;
-    for (const r of g.repos) if (packages <= 150 || g.repos.length === 1) expanded.add(`r:${r}`);
+    // all'inizio: repository aperti (si vedono i package di primo livello) se non sono troppi
+    const topLevel = g.nodes.filter((n) => n.kind === 'package' && n.parent?.startsWith('r:')).length;
+    for (const r of g.repos) if (topLevel <= 150 || g.repos.length === 1) expanded.add(`r:${r}`);
     firstGraph = false;
     fitPending = true;
     rebuildView();
@@ -704,7 +915,7 @@ window.addEventListener('message', (ev: MessageEvent<ToWebview>) => {
       rebuildView();
       break;
     case 'reveal':
-      if (byId.has(msg.id)) reveal(msg.id);
+      if (byId.has(msg.id)) reveal(msg.id, false); // il cursore non riempie la cronologia
       break;
     case 'status':
       statusEl.textContent = msg.text;

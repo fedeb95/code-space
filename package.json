@@ -13,7 +13,7 @@
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
     "typecheck": "tsc --noEmit -p .",
-    "test": "node build.mjs && node packages/graph-core/dist/test.js",
+    "test": "node build.mjs && node packages/graph-core/dist/test.js && node dist/tests/viewer.test.js",
     "graph": "node packages/graph-core/dist/cli.js",
     "package:vscode": "node build.mjs && npm run package -w adapters/vscode"
   },

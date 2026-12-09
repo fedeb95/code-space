@@ -35,6 +35,14 @@ const builds = [
     banner: { js: '#!/usr/bin/env node' },
   },
   {
+    entryPoints: ['packages/viewer/test/packageTree.test.ts'],
+    outfile: 'dist/tests/viewer.test.js',
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node18',
+  },
+  {
     entryPoints: ['packages/graph-core/test/graph.test.ts'],
     outfile: 'packages/graph-core/dist/test.js',
     bundle: true,
