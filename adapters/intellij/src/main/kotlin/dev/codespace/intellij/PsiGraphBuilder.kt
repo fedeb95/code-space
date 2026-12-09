@@ -114,7 +114,7 @@ class PsiGraphBuilder(private val project: Project) {
 
     /** Radici VCS (una per repository git); senza VCS, le content root del progetto. */
     private fun discoverRepos(): List<Repo> {
-        val roots = ProjectLevelVcsManager.getInstance(project).allVcsRoots.map { it.path }.ifEmpty {
+        val roots = ProjectLevelVcsManager.getInstance(project).getAllVcsRoots().map { it.path }.ifEmpty {
             ProjectRootManager.getInstance(project).contentRoots.toList()
         }
         val used = HashSet<String>()
