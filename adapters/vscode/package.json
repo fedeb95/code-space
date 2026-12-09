@@ -2,7 +2,7 @@
   "name": "code-space",
   "displayName": "Code Space 3D",
   "description": "Esplora il codice Java in 3D: componenti come forme astratte, legami tra classi e package, anche tra più repository.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "code-space",
   "license": "MIT",
   "engines": {
@@ -81,7 +81,7 @@
     "workspace"
   ],
   "scripts": {
-    "package": "node -e \"require('fs').mkdirSync('../../dist',{recursive:true})\" && vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links -o ../../dist/code-space-vscode-0.2.0.vsix"
+    "package": "node -e \"require('fs').mkdirSync('../../dist',{recursive:true})\" && vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links -o ../../dist/code-space-vscode-$npm_package_version.vsix"
   },
   "dependencies": {
     "@code-space/protocol": "*",

@@ -30,7 +30,7 @@ Every push to `main` and every pull request builds both plugins with GitHub Acti
 - `code-space-vscode`: the `.vsix` file, installed with **Install from VSIX…**
 - `code-space-intellij`: the `.zip` file, installed with **Settings → Plugins → ⚙ → Install Plugin from Disk…**
 
-For a public, permanent release, either push a tag (`git tag v0.2.0 && git push origin v0.2.0`) or create a release on github.com (**Releases → Draft a new release**, with a new tag such as `v0.2.0`). The pipeline builds both plugins and attaches them to the release, where anyone can download them.
+For a public, permanent release, either push a tag (`git tag v0.3.0 && git push origin v0.3.0`) or create a release on github.com (**Releases → Draft a new release**, with a new tag such as `v0.3.0`). The pipeline builds both plugins and attaches them to the release, where anyone can download them. Before releasing, set the same version in `adapters/vscode/package.json` and `adapters/intellij/build.gradle.kts`.
 
 ## Commands
 
