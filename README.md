@@ -23,6 +23,15 @@ Cosa è condiviso e cosa no:
 | Chiamate | call hierarchy del language server | `MethodReferencesSearch` e risoluzione PSI |
 | Messaggi | `acquireVsCodeApi` | `window.codeSpaceBridge` (JBCefJSQuery) |
 
+## Scaricare i plugin
+
+Ogni push su `main` e ogni pull request costruiscono i due plugin con GitHub Actions. Si scaricano dalla pagina della run (**Actions → Build dei plugin → run → Artifacts**, serve essere collegati a GitHub):
+
+- `code-space-vscode`: il file `.vsix`, da installare con **Install from VSIX…**
+- `code-space-intellij`: lo `.zip`, da installare con **Settings → Plugins → ⚙ → Install Plugin from Disk…**
+
+Per una versione pubblica e permanente si crea un tag, per esempio `git tag v0.2.0 && git push origin v0.2.0`: la pipeline pubblica una Release con i due file allegati, scaricabili da chiunque.
+
 ## Comandi
 
 ```bash
